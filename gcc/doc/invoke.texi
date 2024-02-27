@@ -611,7 +611,7 @@ Objective-C and Objective-C++ Dialects}.
 -msign-return-address=@var{scope} @gol
 -march=@var{name}  -mcpu=@var{name}  -mtune=@var{name}  @gol
 -moverride=@var{string}  -mverbose-cost-dump @gol
--mindirect-branch=@var{choice}  -moutline-atomics}
+-mindirect-branch=@var{choice}  -moutline-atomics -mpreserve-args }
 
 @emph{Adapteva Epiphany Options}
 @gccoptlist{-mhalf-reg-file  -mprefer-short-insn-regs @gol
@@ -14912,6 +14912,17 @@ instruction set.  If using a later revision, e.g. @option{-march=armv8.1-a}
 or @option{-march=armv8-a+lse}, the ARMv8.1-Atomics instructions will be
 used directly.  The same applies when using @option{-mcpu=} when the
 selected cpu supports the @samp{lse} feature.
+
+@item -mpreserve-args
+@itemx -mpreserve-args
+Emit instructions at function entry to save the value of
+register-passed arguments in a dedicated area of the stack frame.
+
+Call frame information to locate the saved registers is also emitted.
+
+This option is intended to help online debugging tools like stack
+tracers to determine the original value of arguments passed to
+functions.
 
 @item -march=@var{name}
 @opindex march
