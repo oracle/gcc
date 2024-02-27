@@ -53,3 +53,6 @@ test01()
 // { dg-prune-output "does not have integral type" }
 // { dg-prune-output "non-integral type" }
 // { dg-prune-output "invalid specialization" }
+// These show up with -Wp,-D_GLIBCXX_ASSERTIONS.
+// { dg-prune-output "invalid operands" }
+// { dg-prune-output "wrong type argument" }
