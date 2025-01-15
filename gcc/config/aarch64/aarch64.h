@@ -660,6 +660,26 @@ struct GTY (()) aarch64_frame
   /* The size of the saved callee-save int/FP registers.  */
   HOST_WIDE_INT saved_regs_size;
 
+  /* The number of extra stack bytes taken up by preserved argument
+     registers. This area is allocated by the callee.  This value is
+     rounded up to a multiple of STACK_BOUNDARY.  */
+  HOST_WIDE_INT preserved_arg_regs_size;
+
+  /* Number of GPR argument registers whose value shall be preserved
+     at function entry.  These are the first PRESERVED_CRN registers
+     in the range x0..x7.  */
+  HOST_WIDE_INT preserved_arg_crn;
+
+  /* Number of FP argument registers whose value shall be preserved at
+     function entry.  These are the first PRESERVED_VRN registers in
+     the range v0..v7.  */
+  HOST_WIDE_INT preserved_arg_vrn;
+
+  /* Offset from the hard frame register (chain offset) to the top of
+     the argument preservation area.  This value is always a multiple
+     of STACK_BOUNDARY.  */
+  poly_int64 preserved_arg_regs_offset;
+
   /* The number of bytes between the bottom of the static frame (the bottom
      of the outgoing arguments) and the hard frame pointer.  This value is
      always a multiple of STACK_BOUNDARY.  */

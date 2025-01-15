@@ -4303,6 +4303,21 @@ aarch64_layout_frame (void)
 	offset += UNITS_PER_WORD;
       }
 
+  /* OFFSET is now the offset of the hard frame pointer from the top
+     of the optional argument registers preservation area.  */
+  if (aarch64_preserve_args_p)
+    {
+      cfun->machine->frame.preserved_arg_crn = crtl->args.info.aapcs_ncrn;
+      cfun->machine->frame.preserved_arg_vrn = crtl->args.info.aapcs_nvrn;
+
+      cfun->machine->frame.preserved_arg_regs_offset = offset;
+      cfun->machine->frame.preserved_arg_regs_size
+	= (ROUND_UP (cfun->machine->frame.preserved_arg_crn * UNITS_PER_WORD,
+		     STACK_BOUNDARY / BITS_PER_UNIT)
+	   + cfun->machine->frame.preserved_arg_vrn * UNITS_PER_VREG);
+      offset += cfun->machine->frame.preserved_arg_regs_size;
+    }
+
   offset = ROUND_UP (offset, STACK_BOUNDARY / BITS_PER_UNIT);
 
   cfun->machine->frame.saved_regs_size = offset;
@@ -4593,6 +4608,54 @@ aarch64_return_address_signing_enabled (void)
   return (aarch64_ra_sign_scope == AARCH64_FUNCTION_ALL
 	  || (aarch64_ra_sign_scope == AARCH64_FUNCTION_NON_LEAF
 	      && cfun->machine->frame.reg_offset[LR_REGNUM] >= 0));
+}
+
+/* Emit code to preserve a given register REGNO with mode MODE, which
+   contains an argument (or part of an argument) passed to the current
+   function, on the stack at the given OFFSET relative to
+   BASE_RTX.  */
+
+static void
+aarch64_preserve_arg_register (machine_mode mode,
+			       unsigned regno, rtx base_rtx,
+			       poly_int64 offset)
+{
+  rtx reg = gen_rtx_REG (mode, regno);
+  rtx mem = gen_frame_mem (mode, plus_constant (Pmode, base_rtx, offset));
+  rtx_insn *insn = emit_move_insn (mem, reg);
+
+  RTX_FRAME_RELATED_P (insn) = 1;
+  add_reg_note (insn, REG_CFA_OFFSET, gen_rtx_SET (mem, reg));
+}
+
+/* Emit code to preserve the registers containing the register-passed
+   arguments passed to the current function at the given OFFSET
+   relative to BASE_RTX.  */
+
+static void
+aarch64_preserve_arg_registers (rtx base_rtx, poly_int64 offset)
+{
+  /* Argument GPR registers, x0..x7  */
+  for (unsigned regno = R0_REGNUM;
+       regno < (R0_REGNUM + cfun->machine->frame.preserved_arg_crn);
+       ++regno)
+    {
+      gcc_assert (regno <= R0_REGNUM + NUM_ARG_REGS);
+      aarch64_preserve_arg_register (DImode, regno, base_rtx, offset);
+      offset += UNITS_PER_WORD;
+    }
+
+  offset = aligned_upper_bound (offset, STACK_BOUNDARY / BITS_PER_UNIT);
+
+  /* Argument SIMD/FP registers, v0..v7 */
+  for (unsigned regno = V0_REGNUM;
+       regno < (V0_REGNUM + cfun->machine->frame.preserved_arg_vrn);
+       ++regno)
+    {
+      gcc_assert (regno <= V0_REGNUM + NUM_FP_ARG_REGS);
+      aarch64_preserve_arg_register (DFmode, regno, base_rtx, offset);
+      offset += UNITS_PER_VREG;
+    }
 }
 
 /* Emit code to save the callee-saved registers from register number START
@@ -5216,7 +5279,9 @@ aarch64_add_cfa_expression (rtx_insn *insn, unsigned int reg,
 	+-------------------------------+
 	|  padding (1)                  | \
 	+-------------------------------+  |
-	|  callee-saved registers       |  | frame.saved_regs_size
+	|  preserved args registers     |  | frame.saved_regs_size
+	+-------------------------------+  |
+	|  callee-saved registers       |  |
 	+-------------------------------+  |
 	|  LR'                          |  |
 	+-------------------------------+  |
@@ -5372,6 +5437,24 @@ aarch64_expand_prologue (void)
 			     callee_adjust != 0 || emit_frame_chain);
   aarch64_save_callee_saves (DFmode, callee_offset, V0_REGNUM, V31_REGNUM,
 			     callee_adjust != 0 || emit_frame_chain);
+
+  if (aarch64_preserve_args_p)
+    {
+      rtx base_rtx = hard_frame_pointer_rtx;
+      poly_int64 offset = cfun->machine->frame.preserved_arg_regs_offset;
+ 
+      /* Use the stack pointer if the frame pointer is not
+         available. callee_offset contains the offset between
+         hard_frame_pointer_rtx and stack_pointer_rtx at this point,
+         taking initial_adust/callee_adjust into account. */
+      if (!frame_pointer_needed)
+	{
+	  base_rtx = stack_pointer_rtx;
+	  offset += callee_offset;
+	}
+
+      aarch64_preserve_arg_registers (base_rtx, offset);
+    }
 
   /* We may need to probe the final adjustment if it is larger than the guard
      that is assumed by the called.  */
