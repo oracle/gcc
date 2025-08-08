@@ -92,6 +92,11 @@ along with GCC; see the file COPYING3.  If not see
 #include "function-abi.h"
 #include "rtlanal.h"
 
+/* Number of times I2 didn't change in try_combine.  Used to prevent a
+   combinatorial explosion.  */
+
+static int combine_i2_unchanged;
+
 /* Number of attempts to combine instructions in this function.  */
 
 static int combine_attempts;
@@ -1127,6 +1132,7 @@ combine_instructions (rtx_insn *f, unsigned int nregs)
     return false;
 
   combine_attempts = 0;
+  combine_i2_unchanged = 0;
   combine_merges = 0;
   combine_extras = 0;
   combine_successes = 0;
@@ -4196,6 +4202,10 @@ try_combine (rtx_insn *i3, rtx_insn *i2, rtx_insn *i1, rtx_insn *i0,
       adjust_for_new_dest (i3);
     }
 
+  bool i2_i2_unchanged = false;
+  if (rtx_equal_p (newi2pat, PATTERN (i2)))
+    i2_i2_unchanged = true;
+
   /* We now know that we can do this combination.  Merge the insns and
      update the status of registers and LOG_LINKS.  */
 
@@ -4761,6 +4771,13 @@ try_combine (rtx_insn *i3, rtx_insn *i2, rtx_insn *i1, rtx_insn *i0,
 
   combine_successes++;
   undo_commit ();
+
+  if (i2_i2_unchanged)
+    {
+      if (combine_i2_unchanged == 1000)
+	return i3;
+      ++combine_i2_unchanged;
+    }
 
   rtx_insn *ret = newi2pat ? i2 : i3;
   if (added_links_insn && DF_INSN_LUID (added_links_insn) < DF_INSN_LUID (ret))
