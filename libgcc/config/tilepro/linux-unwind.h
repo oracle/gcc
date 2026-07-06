@@ -83,12 +83,12 @@ tile_fallback_frame_state (struct _Unwind_Context *context,
 
   for (i = 0; i < 56; ++i)
     {
-      fs->regs.reg[i].how = REG_SAVED_OFFSET;
+      fs->regs.how[i] = REG_SAVED_OFFSET;
       fs->regs.reg[i].loc.offset
 	= (long)&sc->gregs[i] - new_cfa;
     }
 
-  fs->regs.reg[56].how = REG_SAVED_OFFSET;
+  fs->regs.how[56] = REG_SAVED_OFFSET;
   fs->regs.reg[56].loc.offset = (long)&sc->pc - new_cfa;
   fs->retaddr_column = 56;
   fs->signal_frame = 1;
